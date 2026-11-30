@@ -22,8 +22,8 @@ jobs:
     with:
       needs_token: true
       # Linux
-      # Latest Swift snapshots only. Bump nightly-6.4.x when a new release branch is cut.
-      linux_swift_versions: '["nightly-6.4.x", "nightly-main"]'
+      # Latest Swift release only. Bump when a new Swift version is released.
+      linux_swift_versions: '["6.4"]'
       linux_env_vars: |
         NVM_DIR=/usr/local/nvm
         CI=1
@@ -33,8 +33,8 @@ jobs:
       linux_pre_build_command: . .github/workflows/scripts/setup-linux.sh
       linux_build_command: ./scripts/test.sh
       # Windows
-      # Latest Swift snapshots only. Bump nightly-6.4.x when a new release branch is cut.
-      windows_swift_versions: '["nightly-6.4.x", "nightly-main"]'
+      # Latest Swift release only. Bump when a new Swift version is released.
+      windows_swift_versions: '["6.4"]'
       windows_env_vars: |
         CI=1
         VSCODE_VERSION=insiders
