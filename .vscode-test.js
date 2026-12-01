@@ -87,7 +87,6 @@ module.exports = defineConfig({
                 color: true,
                 timeout: integrationTestTimeout,
                 slow: 10000,
-                retries: 1,
                 reporter: path.join(__dirname, ".mocha-reporter.js"),
                 reporterOptions: {
                     githubActionsSummaryReporterOptions: {
@@ -120,7 +119,6 @@ module.exports = defineConfig({
                 color: true,
                 timeout: integrationTestTimeout,
                 slow: 10000,
-                retries: 1,
                 reporter: path.join(__dirname, ".mocha-reporter.js"),
                 reporterOptions: {
                     githubActionsSummaryReporterOptions: {

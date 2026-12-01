@@ -94,6 +94,7 @@ const extensionBootstrapper = (() => {
     let activatedAPI: InternalSwiftExtensionApi | undefined = undefined;
     const testTitle = (currentTest: Mocha.Test) => currentTest.titlePath().join(" → ");
     let activationLogger: TestLogger;
+    let testLogger: TestLogger;
     let logOnError: <T>(prefix: string, work: () => Thenable<T> | T) => Promise<T>;
 
     // Timeouts for the various stages of suite setup and teardown. Mocha gives us no hook to run
@@ -108,8 +109,9 @@ const extensionBootstrapper = (() => {
     const LEFTOVER_TASKS_TIMEOUT_MS = 30_000;
 
     // Without the first lines, the log of an activation that stalls is only the polling that fills
-    // the last ones. A failing test only gets the last lines.
+    // the last ones.
     const LOG_HEAD_LINES = 400;
+    const LOG_TEST_HEAD_LINES = 100;
     const LOG_TAIL_LINES = 100;
 
     function testRunnerSetup(
@@ -128,6 +130,8 @@ const extensionBootstrapper = (() => {
         } = config;
         let autoTeardown: void | (() => Promise<void>);
         activationLogger = new TestLogger(LOG_TAIL_LINES, LOG_HEAD_LINES);
+        testLogger = new TestLogger(LOG_TAIL_LINES, LOG_TEST_HEAD_LINES);
+        activationLogger.addTransport(testLogger.createTransport());
         logOnError = withLogging(activationLogger);
 
         // Extension activation happens asynchronously which means that we need to store the
@@ -239,6 +243,7 @@ const extensionBootstrapper = (() => {
 
         mocha.beforeEach(function () {
             if (this.currentTest) {
+                testLogger.clear();
                 activationLogger.info(`Starting test: ${testTitle(this.currentTest)}`);
             }
         });
@@ -246,7 +251,7 @@ const extensionBootstrapper = (() => {
         mocha.afterEach(async function () {
             if (this.currentTest) {
                 activationLogger.info(`Test finished: ${testTitle(this.currentTest)}`);
-                attachCapturedLogs(this.currentTest, activationLogger.logs.slice(-LOG_TAIL_LINES));
+                attachCapturedLogs(this.currentTest, testLogger.logs);
             }
             if (vscode.debug.activeDebugSession) {
                 await vscode.debug.stopDebugging(vscode.debug.activeDebugSession);
