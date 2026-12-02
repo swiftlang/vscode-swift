@@ -1109,6 +1109,10 @@ tag("large").suite("Test Explorer Suite", function () {
         // we can't assume that changes to test items will be reflected in the next onTestItemsDidChange
         // so poll until the condition is met.
         async function validate(validator: (testItems: NormalizedTestHierarchy) => boolean) {
+            await vscode.commands.executeCommand(
+                "vscode.executeDocumentSymbolProvider",
+                vscode.Uri.file(sourceFile)
+            );
             let testItems: NormalizedTestHierarchy = [];
             const startTime = Date.now();
             while (Date.now() - startTime < 5000) {
