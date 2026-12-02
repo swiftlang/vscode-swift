@@ -85,7 +85,7 @@ interface LoggingDebugAdapterTrackerOptions {
     ignoreConsoleOutput: boolean;
 }
 
-// Logged so we can tell whether a hung debug session's process stopped or exited.
+// Logged so we can tell whether a stuck debug session's process stopped or exited.
 const lifecycleEvents = new Set(["process", "stopped", "exited", "terminated"]);
 
 /**
