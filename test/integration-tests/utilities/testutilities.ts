@@ -16,6 +16,7 @@ import * as mocha from "mocha";
 import * as path from "path";
 import { isDeepStrictEqual } from "util";
 import * as vscode from "vscode";
+import type * as winston from "winston";
 
 import { FolderContext } from "@src/FolderContext";
 import { InternalSwiftExtensionApi } from "@src/InternalSwiftExtensionApi";
@@ -71,6 +72,12 @@ export interface ExtensionActivationConfig {
     /** A function that is called immediately before the Swift extension is deactivated. */
     teardown?: (this: Mocha.Context) => Promise<void>;
 
+    /** How many of the first lines of a failing test's log to keep. */
+    testLogHeadLines?: number;
+
+    /** How many of the last lines of a failing test's log to keep. */
+    testLogTailLines?: number;
+
     /**
      * The names of the test assets (the package folders under `assets/test`) that the suite needs
      * added to the workspace. Defaults to `["defaultPackage"]`.
@@ -94,7 +101,6 @@ const extensionBootstrapper = (() => {
     let activatedAPI: InternalSwiftExtensionApi | undefined = undefined;
     const testTitle = (currentTest: Mocha.Test) => currentTest.titlePath().join(" → ");
     let activationLogger: TestLogger;
-    let testLogger: TestLogger;
     let logOnError: <T>(prefix: string, work: () => Thenable<T> | T) => Promise<T>;
 
     // Timeouts for the various stages of suite setup and teardown. Mocha gives us no hook to run
@@ -127,12 +133,14 @@ const extensionBootstrapper = (() => {
             requiresDebugger = false,
             setupTimeout = USER_SETUP_TIMEOUT_MS,
             teardownTimeout = USER_TEARDOWN_TIMEOUT_MS,
+            testLogHeadLines = LOG_TEST_HEAD_LINES,
+            testLogTailLines = LOG_TAIL_LINES,
         } = config;
         let autoTeardown: void | (() => Promise<void>);
         activationLogger = new TestLogger(LOG_TAIL_LINES, LOG_HEAD_LINES);
-        testLogger = new TestLogger(LOG_TAIL_LINES, LOG_TEST_HEAD_LINES);
-        activationLogger.addTransport(testLogger.createTransport());
         logOnError = withLogging(activationLogger);
+        const testLogger = new TestLogger(testLogTailLines, testLogHeadLines);
+        let testLogTransport: winston.transport;
 
         // Extension activation happens asynchronously which means that we need to store the
         // call site of this function to use as the activation site for the extension. This is
@@ -244,6 +252,9 @@ const extensionBootstrapper = (() => {
         mocha.beforeEach(function () {
             if (this.currentTest) {
                 testLogger.clear();
+                // Connected only during the test, otherwise every suite's log gets every line.
+                testLogTransport = testLogger.createTransport();
+                activationLogger.addTransport(testLogTransport);
                 activationLogger.info(`Starting test: ${testTitle(this.currentTest)}`);
             }
         });
@@ -251,6 +262,7 @@ const extensionBootstrapper = (() => {
         mocha.afterEach(async function () {
             if (this.currentTest) {
                 activationLogger.info(`Test finished: ${testTitle(this.currentTest)}`);
+                activationLogger.removeTransport(testLogTransport);
                 attachCapturedLogs(this.currentTest, testLogger.logs);
             }
             if (vscode.debug.activeDebugSession) {
