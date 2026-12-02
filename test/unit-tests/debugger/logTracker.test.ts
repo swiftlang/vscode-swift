@@ -98,4 +98,17 @@ suite("LoggingDebugAdapterTracker Unit Test Suite", () => {
 
         expect(exitHandler).to.not.have.been.called;
     });
+
+    test("Logs why the process stopped", () => {
+        const tracker = new LoggingDebugAdapterTracker(session.id, undefined, instance(logger));
+
+        tracker.onDidSendMessage({
+            seq: 0,
+            type: "event",
+            event: "stopped",
+            body: { reason: "signal" },
+        });
+
+        expect(logger.trace).to.have.been.calledWithMatch(/"stopped".*"reason":"signal"/);
+    });
 });
