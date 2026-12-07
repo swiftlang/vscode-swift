@@ -153,6 +153,9 @@ class ParallelXCTestRunStateProxy implements ITestRunState {
     getTestItemIndex(id: string, filename: string | undefined): number {
         return this.runState.getTestItemIndex(id, filename);
     }
+    hasRecordedFailure(index: number): boolean {
+        return this.runState.hasRecordedFailure(index);
+    }
     recordIssue(
         index: number,
         message: string | MarkdownString,
