@@ -762,9 +762,7 @@ export class TestRunner {
             this.trace(`Reading xUnit output from ${filename}`);
             const buffer = await asyncfs.readFile(filename, "utf8");
             this.trace(`Read ${buffer.length} chars of xUnit output`);
-            const xUnitParser = new TestXUnitParser(
-                this.folderContext.toolchain.hasMultiLineParallelTestOutput
-            );
+            const xUnitParser = new TestXUnitParser();
             const results = await xUnitParser.parse(buffer, runState, this.workspaceContext.logger);
             this.trace(
                 results
@@ -1299,6 +1297,10 @@ export class TestRunnerTestRunState implements ITestRunState {
                 [] as { isKnown: boolean; message: vscode.TestMessage }[]
             ),
         ];
+    }
+
+    hasRecordedFailure(index: number): boolean {
+        return this.issues.get(index)?.some(issue => !issue.isKnown) ?? false;
     }
 
     recordIssue(
