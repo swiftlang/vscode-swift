@@ -88,7 +88,7 @@ Please ensure to include the following in your Pull Request (PR):
 - Documentation on how these changes are being tested
 - Additional tests to show your code working and to ensure future changes don't break your code.
 
-Please keep your PRs to a minimal number of changes. If a PR is large, try to split it up into smaller PRs. Don't move code around unnecessarily as it makes comparing old with new very hard. If you have plans for a large change please talk to the maintainers of the project beforehand in the Swift forum for the [VS Code Swift Extension category](https://forums.swift.org/c/development/vscode-swift-extension/).
+Please keep your PRs to a minimal number of changes. If a PR is large, try to split it up into smaller PRs. Don't move code around unnecessarily as it makes comparing old with new very hard. If you have plans for a large change please talk to the maintainers of the project beforehand in the Swift forum for the [VS Code Swift Extension category](https://forums.swift.org/c/development/vscode-swift-extension/81).
 
 ### Testing
 
