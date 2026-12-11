@@ -35,7 +35,7 @@ The welcome walkthrough guides you through the main features the first time you 
 
 ### Building and running executables
 
-<img src="assets/walkthrough/images/runExecutable.gif" width="700" alt="Running a Swift executable from the Run code lens and viewing its output in the terminal">
+<img src="assets/walkthrough/images/runExecutable.gif" width="700" alt="Running a Swift executable from its Run code lens and from the Project Panel, and viewing its output in the Debug Console">
 
 ### Debugging executables
 
@@ -43,7 +43,15 @@ The welcome walkthrough guides you through the main features the first time you 
 
 ### Running tests
 
-<img src="assets/walkthrough/images/runTests.gif" width="700" alt="Running Swift tests from the Test Explorer and viewing the results">
+<img src="assets/walkthrough/images/runTests.gif" width="700" alt="Running Swift tests with code coverage from the Testing view, then viewing the results and the coverage of each file">
+
+### Exploring packages in the Project Panel
+
+<img src="assets/readme/projectPanel.png" width="700" alt="The Project Panel showing the dependencies of a Swift package and the version of each">
+
+### Previewing documentation
+
+<img src="assets/walkthrough/images/previewDocumentation.gif" width="700" alt="Previewing a DocC article beside its source, and watching the preview update while editing the article">
 
 ## Documentation and feedback
 
