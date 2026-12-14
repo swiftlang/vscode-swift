@@ -79,7 +79,7 @@ Add the Swift extension to the `extensionDependencies` in your extension's `pack
 "extensionDependencies": ["swiftlang.swift-vscode"]
 ```
 
-The extension initializes its workspace in the background after it activates. Use `waitForWorkspaceContext()` to wait for it to be ready. This method, and the API `version`, require version 2.18.0 or later of the Swift extension.
+The extension initializes its workspace in the background after it activates. Use `waitForWorkspaceContext()` to wait for it to be ready. This method requires version 2.18.0 or later of the Swift extension.
 
 Example usage:
 
@@ -117,6 +117,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
 ## Contributing
 
-The Swift for Visual Studio Code extension is maintained by the Swift project (https://github.com/swiftlang/), and is based on an extension originally created by the [Swift Server Working Group](https://www.swift.org/sswg/). 
+The Swift for Visual Studio Code extension is maintained by the [Swift project](https://github.com/swiftlang/), and is based on an extension originally created by the [Swift Server Working Group](https://www.swift.org/sswg/).
 
-Contributions, including code, tests, and documentation, are welcome. For more details, refer to [CONTRIBUTING.md](CONTRIBUTING.md). The Swift project uses a [Code of Conduct](https://swift.org/code-of-conduct/) to provide clarity on expectations for its members. 
+Contributions, including code, tests, and documentation, are welcome. For more details, refer to [CONTRIBUTING.md](CONTRIBUTING.md). The Swift project uses a [Code of Conduct](https://swift.org/code-of-conduct/) to provide clarity on expectations for its members.
