@@ -57,7 +57,7 @@ The welcome walkthrough guides you through the main features the first time you 
 
 The [user documentation](https://docs.swift.org/latest/documentation/userdocs) for this extension provides further details on installation, supported toolchains, features, commands, and settings.
 
-To propose new features, post on the [swift.org forums](https://forums.swift.org) in the [VS Code Swift Extension category](https://forums.swift.org/c/development/vscode-swift-extension/81). If something doesn't work the way you expect, [file an issue in the GitHub repository](https://github.com/swiftlang/vscode-swift/issues/new).
+To propose new features, you can post on the [swift.org forums](https://forums.swift.org) in the [VS Code Swift Extension category](https://forums.swift.org/c/development/vscode-swift-extension/81). If you run into something that doesn't work the way you'd expect, you can [file an issue in the GitHub repository](https://github.com/swiftlang/vscode-swift/issues/new).
 
 ## Extension API
 
