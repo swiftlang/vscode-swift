@@ -47,7 +47,7 @@ The welcome walkthrough guides you through the main features the first time you 
 
 ### Exploring packages in the Project Panel
 
-<img src="assets/readme/projectPanel.png" width="700" alt="The Project Panel showing the dependencies of a Swift package and the version of each">
+<img src="assets/readme/projectPanel.gif" width="700" alt="Expanding the Dependencies, Targets, and Tasks sections of the Project Panel for a Swift package, including the version of each dependency">
 
 ### Previewing documentation
 
