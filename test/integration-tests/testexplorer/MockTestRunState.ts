@@ -129,6 +129,10 @@ export class TestRunState implements ITestRunState {
         this.testItemFinder.tests[index].timing = timing;
     }
 
+    hasRecordedFailure(index: number): boolean {
+        return this.testItemFinder.tests[index]?.issues?.some(issue => !issue.isKnown) ?? false;
+    }
+
     recordIssue(
         index: number,
         message: string | vscode.MarkdownString,

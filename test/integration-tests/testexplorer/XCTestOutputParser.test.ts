@@ -74,14 +74,46 @@ ${tests.map(t => {
 </xml>`;
     }
 
-    let hasMultiLineParallelTestOutput: boolean;
     let workspaceContext: WorkspaceContext;
     activateExtensionForSuite({
         async setup(api) {
             const ctx = await api.waitForWorkspaceContext();
             workspaceContext = ctx;
-            hasMultiLineParallelTestOutput = ctx.globalToolchain.hasMultiLineParallelTestOutput;
         },
+    });
+
+    test("Uses xUnit failures when console output has no diagnostic", async () => {
+        const runState = new TestRunState(true);
+        const detailedFailure = runState.getTestItemIndex("ExampleTests/testDetailedFailure");
+        runState.recordIssue(detailedFailure, "Detailed console diagnostic", false);
+        const xml = `
+<testsuites>
+    <testsuite name="ExampleTests" errors="0" tests="4" failures="3" time="0.004">
+        <testcase classname="ExampleTests" name="testDetailedFailure" time="0.001">
+            <failure message="Generic XML diagnostic"/>
+        </testcase>
+        <testcase classname="ExampleTests" name="testXUnitOnlyFailure" time="0.001">
+            <failure message="Test process exited"/>
+        </testcase>
+        <testcase classname="ExampleTests" name="testEmptyFailure" time="0.001">
+            <failure/>
+        </testcase>
+        <testcase classname="ExampleTests" name="testSuccess" time="0.001"/>
+    </testsuite>
+</testsuites>`;
+        const results = await new TestXUnitParser().parse(xml, runState, workspaceContext.logger);
+
+        assert.deepStrictEqual(results, { tests: 4, failures: 3, errors: 0 });
+        const cases = runState.tests.filter(item => item.name.startsWith("ExampleTests/"));
+        assert.deepStrictEqual(
+            cases.map(item => [item.status, item.issues?.map(issue => issue.message)]),
+            [
+                [TestStatus.failed, ["Detailed console diagnostic"]],
+                [TestStatus.failed, ["Test process exited"]],
+                [TestStatus.failed, ["Test Failed"]],
+                [TestStatus.passed, undefined],
+            ]
+        );
     });
 
     [ParserTestKind.Regular, ParserTestKind.Parallel].forEach(parserTestKind => {
@@ -91,7 +123,7 @@ ${tests.map(t => {
             // anything that couldn't be captured off the output stream.
             if (parserTestKind === ParserTestKind.Parallel) {
                 const xmlResults = expectedStateToXML(expected);
-                const xmlParser = new TestXUnitParser(hasMultiLineParallelTestOutput);
+                const xmlParser = new TestXUnitParser();
                 void xmlParser.parse(xmlResults, testRunState, workspaceContext.logger);
             }
 

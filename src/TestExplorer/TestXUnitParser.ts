@@ -23,7 +23,7 @@ interface TestResults {
 }
 
 interface XUnitFailure {
-    $: { message?: string };
+    $?: { message?: string };
 }
 
 interface XUnitTestCase {
@@ -45,8 +45,6 @@ interface XUnit {
 }
 
 export class TestXUnitParser {
-    constructor(private hasMultiLineParallelTestOutput: boolean) {}
-
     async parse(
         buffer: string,
         runState: ITestRunState,
@@ -84,14 +82,12 @@ export class TestXUnitParser {
                 const id = `${className}/${testcase.$.name}`;
                 const index = runState.getTestItemIndex(id, undefined);
 
-                // From 5.7 to 5.10 running with the --parallel option dumps the test results out
-                // to the console with no newlines, so it isn't possible to distinguish where errors
-                // begin and end. Consequently we can't record them, and so we manually mark them
-                // as passed or failed here with a manufactured issue.
-                if (!!testcase.failure && !this.hasMultiLineParallelTestOutput) {
+                // A failure may be present in xUnit without a parseable diagnostic on stdout.
+                // Preserve the more detailed console diagnostic if it was already recorded.
+                if (testcase.failure?.length && !runState.hasRecordedFailure(index)) {
                     runState.recordIssue(
                         index,
-                        testcase.failure.shift()?.$.message ?? "Test Failed",
+                        testcase.failure[0].$?.message ?? "Test Failed",
                         false
                     );
                 }

@@ -47,6 +47,9 @@ export interface ITestRunState {
     // otherwise the time passed is assumed to be the duration.
     completed(index: number, timing: { duration: number } | { timestamp: number }): void;
 
+    // whether a non-known failure has already been recorded for this test
+    hasRecordedFailure(index: number): boolean;
+
     // record an issue against a test.
     // If a `testCase` is provided a new TestItem will be created under the TestItem at the supplied index.
     recordIssue(
