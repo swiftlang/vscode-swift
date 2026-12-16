@@ -26,6 +26,7 @@ import {
     handleMissingSwiftlyToolchain,
     parseSwiftlyMissingToolchainError,
 } from "@src/toolchain/swiftly";
+import * as filesystem from "@src/utilities/filesystem";
 import * as utilities from "@src/utilities/utilities";
 import { ExecFileError } from "@src/utilities/utilities";
 
@@ -1881,6 +1882,7 @@ apt-get -y install libncurses5-dev
             const isInstalledStub = mockGlobalFunction(Swiftly, "isInstalled");
             const installSwiftlyStub = mockGlobalFunction(Swiftly, "installSwiftly");
             const installToolchainStub = mockGlobalFunction(Swiftly, "installToolchain");
+            const mockFilesystem = mockGlobalModule(filesystem);
 
             const runProgressTask = () => {
                 mockWindow.withProgress.callsFake((_options, task) =>
@@ -1974,6 +1976,93 @@ apt-get -y install libncurses5-dev
                 expect(mockWindow.showInformationMessage).to.not.have.been.calledWith(
                     match.any,
                     match.has("detail", match("installation to take effect"))
+                );
+            });
+
+            test("should explain that the Command Line Tools are required on macOS when they are missing", async () => {
+                acceptSwiftlyInstallation();
+                installToolchainStub.resolves();
+                mockUtilities.execFile
+                    .withArgs("xcode-select", ["-p"])
+                    .rejects(
+                        new Error("xcode-select: error: unable to get active developer directory")
+                    );
+
+                const result = await handleMissingSwiftly(["6.1.0"], "");
+
+                expect(result).to.be.true;
+                expect(mockWindow.showInformationMessage).to.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("Xcode Command Line Tools")),
+                    match.any
+                );
+                expect(mockWindow.showInformationMessage).to.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("xcode-select --install")),
+                    match.any
+                );
+            });
+
+            test("should not mention the Command Line Tools when they are already installed", async () => {
+                acceptSwiftlyInstallation();
+                installToolchainStub.resolves();
+                mockUtilities.execFile.withArgs("xcode-select", ["-p"]).resolves({
+                    stdout: "/Library/Developer/CommandLineTools\n",
+                    stderr: "",
+                });
+                mockFilesystem.pathExists
+                    .withArgs("/Library/Developer/CommandLineTools")
+                    .resolves(true);
+
+                await handleMissingSwiftly(["6.1.0"], "");
+
+                expect(mockWindow.showInformationMessage).to.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("installation to take effect")),
+                    match.any
+                );
+                expect(mockWindow.showInformationMessage).to.not.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("Xcode Command Line Tools")),
+                    match.any
+                );
+            });
+
+            test("should not check for Command Line Tools on platforms other than macOS", async () => {
+                mockedPlatform.setValue("linux");
+                acceptSwiftlyInstallation();
+                installToolchainStub.resolves();
+
+                await handleMissingSwiftly(["6.1.0"], "");
+
+                expect(mockUtilities.execFile).to.not.have.been.calledWith("xcode-select", ["-p"]);
+                expect(mockWindow.showInformationMessage).to.not.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("Xcode Command Line Tools")),
+                    match.any
+                );
+            });
+
+            test("should mention missing Command Line Tools when the toolchain installation fails", async () => {
+                acceptSwiftlyInstallation();
+                installToolchainStub.rejects(new Error("Network error"));
+                mockUtilities.execFile
+                    .withArgs("xcode-select", ["-p"])
+                    .rejects(
+                        new Error("xcode-select: error: unable to get active developer directory")
+                    );
+
+                await handleMissingSwiftly(["6.1.0"], "");
+
+                expect(mockWindow.showInformationMessage).to.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("Installing Swift version 6.1.0 failed. Quit")),
+                    match.any
+                );
+                expect(mockWindow.showInformationMessage).to.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("Xcode Command Line Tools")),
+                    match.any
                 );
             });
         });

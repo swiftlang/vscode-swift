@@ -16,6 +16,7 @@ import * as vscode from "vscode";
 
 import configuration from "../configuration";
 import { SwiftLogger } from "../logging/SwiftLogger";
+import { isCommandLineToolsMissing } from "../toolchain/commandLineTools";
 import { Swiftly } from "../toolchain/swiftly";
 import {
     promptToRestartAfterFailedToolchainInstallation,
@@ -143,11 +144,16 @@ export async function handleMissingSwiftly(
         });
     }
 
+    // macOS also needs the Xcode Command Line Tools before Swift will work.
+    const missingCommandLineTools = await isCommandLineToolsMissing(logger);
+
     // VS Code needs to be restarted after installing swiftly
     if (failedVersions.length > 0) {
-        await promptToRestartAfterFailedToolchainInstallation(failedVersions);
+        await promptToRestartAfterFailedToolchainInstallation(failedVersions, {
+            missingCommandLineTools,
+        });
     } else {
-        await promptToRestartAfterInstallation("Swiftly");
+        await promptToRestartAfterInstallation("Swiftly", { missingCommandLineTools });
     }
     return true;
 }
