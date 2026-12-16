@@ -53,6 +53,24 @@ async function selectToolchainFolder() {
 }
 
 /**
+ * Whether the "Missing toolchain" error should be left to the welcome walkthrough.
+ *
+ * VS Code opens the walkthrough when the extension is first installed, and its first step
+ * offers to install Swift. Showing a modal error on top of it would hide that step.
+ * @param isFirstActivation true if this is the first time the extension has activated
+ */
+export function walkthroughOffersToolchainInstall(isFirstActivation: boolean): boolean {
+    if (!isFirstActivation || configuration.path) {
+        return false;
+    }
+    return (
+        vscode.workspace
+            .getConfiguration("workbench.welcomePage")
+            .get<boolean>("walkthroughs.openOnInstall") ?? true
+    );
+}
+
+/**
  * Displays an error notification to the user that toolchain discovery failed.
  * @returns true if the user made a selection (and potentially updated toolchain settings), false if they dismissed the dialog
  */

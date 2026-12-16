@@ -38,12 +38,15 @@ import { Swiftly } from "./toolchain/swiftly";
 import { SwiftToolchain } from "./toolchain/toolchain";
 import { LanguageStatusItems } from "./ui/LanguageStatusItems";
 import { getReadOnlyDocumentProvider } from "./ui/ReadOnlyDocumentProvider";
-import { showToolchainError } from "./ui/ToolchainSelection";
+import { showToolchainError, walkthroughOffersToolchainInstall } from "./ui/ToolchainSelection";
 import { checkAndWarnAboutWindowsSymlinks } from "./ui/win32";
 import { Disposable } from "./utilities/Disposable";
 import { globDirectory } from "./utilities/filesystem";
 import { getErrorDescription } from "./utilities/utilities";
 import { Version } from "./utilities/version";
+
+/** Global state key recording that the extension has activated at least once. */
+const HAS_ACTIVATED_KEY = "swift.hasActivated";
 
 type UninitializedState = {
     type: "uninitialized";
@@ -205,6 +208,11 @@ export class InternalSwiftExtensionApi implements SwiftExtensionApi {
         activatedBy.name = "ActivatedBy";
 
         const activationStartTime = Date.now();
+        const isFirstActivation = !this.extensionContext.globalState.get<boolean>(
+            HAS_ACTIVATED_KEY,
+            false
+        );
+        void this.extensionContext.globalState.update(HAS_ACTIVATED_KEY, true);
         try {
             this.logger.info(
                 `Activating Swift for Visual Studio Code ${this.extensionContext.extension.packageJSON.version}...`
@@ -253,7 +261,7 @@ export class InternalSwiftExtensionApi implements SwiftExtensionApi {
             this.state = {
                 type: "initializing",
                 activatedBy,
-                promise: this.initializeWorkspace(cancellationSource.token)
+                promise: this.initializeWorkspace(cancellationSource.token, isFirstActivation)
                     .then(async ({ workspaceContext, subscriptions }) => {
                         if (cancellationSource.token.isCancellationRequested) {
                             this.logger.trace(
@@ -325,7 +333,10 @@ export class InternalSwiftExtensionApi implements SwiftExtensionApi {
         }
     }
 
-    private async initializeWorkspace(token: vscode.CancellationToken): Promise<{
+    private async initializeWorkspace(
+        token: vscode.CancellationToken,
+        isFirstActivation: boolean = false
+    ): Promise<{
         workspaceContext: WorkspaceContext;
         subscriptions: Disposable[];
     }> {
@@ -344,7 +355,8 @@ export class InternalSwiftExtensionApi implements SwiftExtensionApi {
         const toolchain = await createActiveToolchain(
             this.extensionContext.extensionPath,
             this.contextKeys,
-            this.logger
+            this.logger,
+            isFirstActivation
         );
         const toolchainElapsed = Date.now() - toolchainStartTime;
         this.logger.trace(
@@ -786,7 +798,8 @@ function handleFolderEvent(logger: SwiftLogger): (event: FolderEvent) => Promise
 async function createActiveToolchain(
     extensionPath: string,
     contextKeys: ContextKeys,
-    logger: SwiftLogger
+    logger: SwiftLogger,
+    isFirstActivation: boolean
 ): Promise<SwiftToolchain> {
     try {
         logger.trace("Creating active toolchain", { label: "Extension" });
@@ -798,10 +811,17 @@ async function createActiveToolchain(
         logger.debug(`Failed to create active toolchain: ${getErrorDescription(error)}`, {
             label: "Extension",
         });
+        if (walkthroughOffersToolchainInstall(isFirstActivation)) {
+            logger.info(
+                "No Swift toolchain found. The welcome walkthrough offers to install one.",
+                { label: "Extension" }
+            );
+            throw error;
+        }
         if (!(await showToolchainError())) {
             throw error;
         }
         logger.trace("Retrying active toolchain creation", { label: "Extension" });
-        return await createActiveToolchain(extensionPath, contextKeys, logger);
+        return await createActiveToolchain(extensionPath, contextKeys, logger, isFirstActivation);
     }
 }
