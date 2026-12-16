@@ -26,6 +26,7 @@ import {
     handleMissingSwiftlyToolchain,
     parseSwiftlyMissingToolchainError,
 } from "@src/toolchain/swiftly";
+import * as filesystem from "@src/utilities/filesystem";
 import * as utilities from "@src/utilities/utilities";
 import { ExecFileError } from "@src/utilities/utilities";
 
@@ -1881,6 +1882,7 @@ apt-get -y install libncurses5-dev
             const isInstalledStub = mockGlobalFunction(Swiftly, "isInstalled");
             const installSwiftlyStub = mockGlobalFunction(Swiftly, "installSwiftly");
             const installToolchainStub = mockGlobalFunction(Swiftly, "installToolchain");
+            const mockFilesystem = mockGlobalModule(filesystem);
 
             const runProgressTask = () => {
                 mockWindow.withProgress.callsFake((_options, task) =>
@@ -1994,6 +1996,11 @@ apt-get -y install libncurses5-dev
                     match.has("detail", match("Xcode Command Line Tools")),
                     match.any
                 );
+                expect(mockWindow.showInformationMessage).to.have.been.calledWith(
+                    match.any,
+                    match.has("detail", match("xcode-select --install")),
+                    match.any
+                );
             });
 
             test("should not mention the Command Line Tools when they are already installed", async () => {
@@ -2003,6 +2010,9 @@ apt-get -y install libncurses5-dev
                     stdout: "/Library/Developer/CommandLineTools\n",
                     stderr: "",
                 });
+                mockFilesystem.pathExists
+                    .withArgs("/Library/Developer/CommandLineTools")
+                    .resolves(true);
 
                 await handleMissingSwiftly(["6.1.0"], "");
 
