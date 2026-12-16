@@ -47,7 +47,7 @@ class LoggingDebugAdapterTrackerFactory implements vscode.DebugAdapterTrackerFac
                 trackerOptions.ignoreConsoleOutput = false;
             }
         }
-        return new LoggingDebugAdapterTracker(session.id, trackerOptions);
+        return new LoggingDebugAdapterTracker(session.id, trackerOptions, this.api.logger);
     }
 }
 
@@ -85,6 +85,9 @@ interface LoggingDebugAdapterTrackerOptions {
     ignoreConsoleOutput: boolean;
 }
 
+// Logged so we can tell whether a stuck debug session's process stopped or exited.
+const lifecycleEvents = new Set(["process", "stopped", "exited", "terminated"]);
+
 /**
  * Debug Adapter tracker that tracks debugger output to stdout and stderr and returns it
  */
@@ -100,7 +103,8 @@ export class LoggingDebugAdapterTracker implements vscode.DebugAdapterTracker {
 
     constructor(
         public id: string,
-        options: LoggingDebugAdapterTrackerOptions = { ignoreConsoleOutput: true }
+        options: LoggingDebugAdapterTrackerOptions = { ignoreConsoleOutput: true },
+        private logger?: SwiftLogger
     ) {
         LoggingDebugAdapterTracker.debugSessionIdMap[id] = this;
         this.ignoreConsoleOutput = options.ignoreConsoleOutput;
@@ -141,6 +145,11 @@ export class LoggingDebugAdapterTracker implements vscode.DebugAdapterTracker {
         const debugMessage = message as DebugMessage;
         if (!debugMessage) {
             return;
+        }
+        if (debugMessage.type === "event" && lifecycleEvents.has(debugMessage.event)) {
+            this.logger?.trace(
+                `Debug session ${this.id} sent "${debugMessage.event}": ${JSON.stringify(debugMessage.body)}`
+            );
         }
 
         // https://github.com/swiftlang/vscode-swift/issues/2300
