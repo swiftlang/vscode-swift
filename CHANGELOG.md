@@ -2,6 +2,10 @@
 
 ## {{releaseVersion}} - {{releaseDate}}
 
+### Fixed
+
+- macOS users are now told that the Xcode Command Line Tools are also required when they install Swift from the walkthrough ([#2457](https://github.com/swiftlang/vscode-swift/issues/2457))
+
 ## 2.18.1 - 2026-11-18
 
 ### Added
