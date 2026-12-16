@@ -116,14 +116,15 @@ export async function exec(
 /**
  * Creates a temporary directory for the lifetime of the provided task.
  *
- * @param prefix The prefix of the generated directory name.
+ * @param prefix The prefix of the generated directory name. If this is an absolute path, the
+ * directory is created there instead of in the system's temporary directory.
  * @param task The task that will use the temporary directory.
  */
 export async function withTemporaryDirectory<T>(
     prefix: string,
     task: (directory: string) => Promise<T>
 ): Promise<T> {
-    const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
+    const directory = await mkdtemp(path.resolve(os.tmpdir(), prefix));
     try {
         return await task(directory);
     } finally {

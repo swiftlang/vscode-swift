@@ -10,7 +10,6 @@
   "ignoreDependencies": [
     "node-pty",
     "@vscode/codicons",
-    "@vscode/test-electron",
     "@types/svg2ttf",
     "@types/svgicons2svgfont",
     "@types/ttf2woff"
