@@ -22,6 +22,7 @@ import { SwiftToolchain } from "@src/toolchain/toolchain";
 import {
     showMissingToolchainDialog,
     showToolchainSelectionQuickPick,
+    walkthroughOffersToolchainInstall,
 } from "@src/ui/ToolchainSelection";
 import * as utilities from "@src/utilities/utilities";
 
@@ -480,6 +481,28 @@ suite("ToolchainSelection Unit Test Suite", () => {
             expect(mockedVSCodeWindow.showInformationMessage).to.have.been.calledWith(
                 match("MyPackage")
             );
+        });
+    });
+
+    suite("walkthroughOffersToolchainInstall", () => {
+        test("defers to the walkthrough on first activation", () => {
+            expect(walkthroughOffersToolchainInstall(true)).to.be.true;
+        });
+
+        test("shows the error after the first activation", () => {
+            expect(walkthroughOffersToolchainInstall(false)).to.be.false;
+        });
+
+        test("shows the error when the walkthrough does not open on install", () => {
+            mockedConfiguration.get.withArgs("walkthroughs.openOnInstall").returns(false);
+
+            expect(walkthroughOffersToolchainInstall(true)).to.be.false;
+        });
+
+        test("shows the error when a configured toolchain path fails", () => {
+            mockedConfiguration.get.withArgs("path").returns("/path/to/swift");
+
+            expect(walkthroughOffersToolchainInstall(true)).to.be.false;
         });
     });
 });

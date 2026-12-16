@@ -2,6 +2,10 @@
 
 ## {{releaseVersion}} - {{releaseDate}}
 
+### Fixed
+
+- The missing toolchain error no longer appears over the welcome walkthrough on first install ([#2463](https://github.com/swiftlang/vscode-swift/pull/2463))
+
 ## 2.18.1 - 2026-11-18
 
 ### Added
