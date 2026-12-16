@@ -23,6 +23,7 @@ import {
     TestCoverage,
     llvmCovIgnoreFilenameRegex,
     llvmCovObjectArguments,
+    swiftbuildTestLibraryPath,
 } from "@src/coverage/LcovResults";
 import { SwiftLogger } from "@src/logging/SwiftLogger";
 import { SwiftToolchain } from "@src/toolchain/toolchain";
@@ -56,6 +57,37 @@ suite("LcovResults Unit Tests", () => {
                 "-object",
                 "/bin/AppTests",
             ]);
+        });
+    });
+
+    suite("swiftbuildTestLibraryPath", () => {
+        test("returns the target's shared library beside its test runner on Linux", () => {
+            // swiftbuild links a test target's tests, and the code they test, into a shared
+            // library that the runner loads, so that's where the coverage mappings are.
+            expect(
+                swiftbuildTestLibraryPath(
+                    "/pkg/.build/out/Products/Debug-linux-aarch64/AppTests-test-runner",
+                    "AppTests",
+                    "linux"
+                )
+            ).to.equal("/pkg/.build/out/Products/Debug-linux-aarch64/AppTests.so");
+        });
+
+        test("returns undefined on other platforms", () => {
+            expect(
+                swiftbuildTestLibraryPath(
+                    "/pkg/.build/debug/AppTests.xctest/Contents/MacOS/AppTests",
+                    "AppTests",
+                    "darwin"
+                )
+            ).to.be.undefined;
+            expect(
+                swiftbuildTestLibraryPath(
+                    "C:\\pkg\\.build\\debug\\AppTests-test-runner.exe",
+                    "AppTests",
+                    "win32"
+                )
+            ).to.be.undefined;
         });
     });
 

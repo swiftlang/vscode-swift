@@ -25,6 +25,7 @@ import { TestLibrary } from "../TestExplorer/TestRunner";
 import configuration from "../configuration";
 import { TestingConfigurationFactory, effectiveBuildSystem } from "../debugger/buildConfig";
 import { BuildFlags } from "../toolchain/BuildFlags";
+import { fileExists } from "../utilities/filesystem";
 import { DisposableFileCollection, TemporaryFolder } from "../utilities/tempFolder";
 import {
     execFileStreamOutput,
@@ -54,6 +55,25 @@ export function llvmCovObjectArguments(binaries: string[]): string[] {
 }
 
 /**
+ * Returns the path of the shared library that contains a test target's tests, and the code they
+ * test, when the swiftbuild build system builds them into one, or undefined if it doesn't.
+ *
+ * On Linux, swiftbuild builds each test target as a small `<target>-test-runner` executable that
+ * loads `<target>.so`. `llvm-cov` only reads coverage mappings from the binaries it's given, so
+ * without the shared library it finds nothing but the runner's generated entry point.
+ */
+export function swiftbuildTestLibraryPath(
+    testExecutable: string,
+    targetName: string,
+    platform: NodeJS.Platform = process.platform
+): string | undefined {
+    if (platform !== "linux") {
+        return undefined;
+    }
+    return path.join(path.dirname(testExecutable), `${targetName}.so`);
+}
+
+/**
  * Builds the value for `llvm-cov --ignore-filename-regex` that matches any of
  * the provided paths.
  *
@@ -63,6 +83,17 @@ export function llvmCovObjectArguments(binaries: string[]): string[] {
  */
 export function llvmCovIgnoreFilenameRegex(paths: string[]): string {
     return paths.map(p => regexEscapedString(p)).join("|");
+}
+
+/**
+ * Adds a test target's shared library to the binaries to report coverage for, if it has one.
+ * `llvm-cov` fails if a binary it's given doesn't exist, so the library is only added if it does.
+ */
+async function addTestLibrary(binaries: Set<string>, testExecutable: string, targetName: string) {
+    const library = swiftbuildTestLibraryPath(testExecutable, targetName);
+    if (library !== undefined && (await fileExists(library))) {
+        binaries.add(library);
+    }
 }
 
 export class TestCoverage {
@@ -270,6 +301,7 @@ export class TestCoverage {
                     xcTestBinary += `/Contents/MacOS/${target.name}`;
                 }
                 coveredBinaries.add(xcTestBinary);
+                await addTestLibrary(coveredBinaries, xcTestBinary, target.name);
             }
 
             if (types.includes(TestLibrary.swiftTesting)) {
@@ -280,6 +312,7 @@ export class TestCoverage {
                     target.name
                 );
                 coveredBinaries.add(swiftTestBinary);
+                await addTestLibrary(coveredBinaries, swiftTestBinary, target.name);
             }
         }
 
