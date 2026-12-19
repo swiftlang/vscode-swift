@@ -2,6 +2,10 @@
 
 ## {{releaseVersion}} - {{releaseDate}}
 
+### Fixed
+
+- Attaching the debugger to a process on Windows no longer fails when the configuration has no `program` ([#2464](https://github.com/swiftlang/vscode-swift/pull/2464))
+
 ## 2.18.1 - 2026-11-18
 
 ### Added
