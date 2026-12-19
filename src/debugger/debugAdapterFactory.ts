@@ -215,7 +215,11 @@ export class LLDBDebugConfigurationProvider implements vscode.DebugConfiguration
         if (launchConfig.testType !== undefined) {
             return;
         }
-        const ext = path.extname(launchConfig.program);
+        // Attach configurations can identify the process by "pid" alone
+        if (typeof launchConfig.program !== "string") {
+            return;
+        }
+        const ext = path.extname(launchConfig.program).toLowerCase();
         if (ext === ".exe" || ext === ".xctest") {
             return;
         }

@@ -488,6 +488,39 @@ suite("LLDBDebugConfigurationProvider Tests", () => {
             });
         });
 
+        test("does not modify program on Windows if the file extension is uppercase", async () => {
+            const configProvider = new LLDBDebugConfigurationProvider(
+                "win32",
+                instance(mockExtensionApi)
+            );
+            const launchConfig =
+                await configProvider.resolveDebugConfigurationWithSubstitutedVariables(undefined, {
+                    name: "Test Launch Config",
+                    type: SWIFT_LAUNCH_CONFIG_TYPE,
+                    request: "launch",
+                    program: "${workspaceFolder}/.build/debug/executable.EXE",
+                });
+            expect(launchConfig).to.containSubset({
+                program: "${workspaceFolder}/.build/debug/executable.EXE",
+            });
+        });
+
+        test("allows attaching to a process without a program on Windows", async () => {
+            const configProvider = new LLDBDebugConfigurationProvider(
+                "win32",
+                instance(mockExtensionApi)
+            );
+            const launchConfig =
+                await configProvider.resolveDebugConfigurationWithSubstitutedVariables(undefined, {
+                    name: "Test Attach Config",
+                    type: SWIFT_LAUNCH_CONFIG_TYPE,
+                    request: "attach",
+                    pid: "41038",
+                });
+            expect(launchConfig).to.containSubset({ pid: 41038 });
+            expect(launchConfig).to.not.have.property("program");
+        });
+
         test("does not modify program on macOS", async () => {
             const configProvider = new LLDBDebugConfigurationProvider(
                 "darwin",
