@@ -157,9 +157,10 @@ class ParallelXCTestRunStateProxy implements ITestRunState {
         index: number,
         message: string | MarkdownString,
         isKnown: boolean = false,
-        location?: Location | undefined
+        location?: Location | undefined,
+        diff?: TestIssueDiff
     ): void {
-        this.runState.recordIssue(index, message, isKnown, location);
+        this.runState.recordIssue(index, message, isKnown, location, diff);
     }
     recordWarning(index: number, message: string, location?: Location | undefined): void {
         this.runState.recordWarning(index, message, location);
@@ -439,7 +440,9 @@ export class XCTestOutputParser implements IXCTestOutputParser {
                 runState.failedTest.file,
                 runState.failedTest.lineNumber
             );
-            runState.recordIssue(testIndex, runState.failedTest.message, false, location);
+            const message = runState.failedTest.message;
+            const diff = this.extractDiff(message);
+            runState.recordIssue(testIndex, message, false, location, diff);
             runState.failedTest.complete = true;
         }
         runState.failedTest = {

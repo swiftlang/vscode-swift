@@ -2,6 +2,10 @@
 
 ## {{releaseVersion}} - {{releaseDate}}
 
+### Fixed
+
+- Show the diff for every failed `XCTAssertEqual` in a test, and for tests run in parallel
+
 ## 2.18.1 - 2026-11-18
 
 ### Added

@@ -15,6 +15,7 @@ import * as assert from "assert";
 import { beforeEach } from "mocha";
 
 import {
+    ParallelXCTestOutputParser,
     XCTestOutputParser,
     darwinTestRegex,
     nonDarwinTestRegex,
@@ -577,6 +578,38 @@ Test Case '-[MyTests.MyTests testFail]' failed (0.106 seconds).
                     });
                     test("XCTAssertIdentical with Identical Strings", () => {
                         testRun(`XCTAssertIdentical failed: ("V: 1") is not identical to ("V: 1")`);
+                    });
+
+                    const multipleFailures = `Test Case '-[MyTests.MyTests testFail]' started.
+/Users/user/Developer/MyTests/MyTests.swift:59: error: -[MyTests.MyTests testFail] : XCTAssertEqual failed: ("1") is not equal to ("2")
+/Users/user/Developer/MyTests/MyTests.swift:60: error: -[MyTests.MyTests testFail] : XCTAssertEqual failed: ("3") is not equal to ("4")
+Test Case '-[MyTests.MyTests testFail]' failed (0.106 seconds).
+`;
+                    const multipleFailuresDiffs = [
+                        { actual: '"1"', expected: '"2"' },
+                        { actual: '"3"', expected: '"4"' },
+                    ];
+
+                    test("Multiple failures in one test", () => {
+                        outputParser.parseResult(multipleFailures, testRunState);
+
+                        assert.deepEqual(
+                            testRunState.tests[0].issues?.map(issue => issue.diff),
+                            multipleFailuresDiffs
+                        );
+                    });
+
+                    test("Output of a parallel test run", () => {
+                        const parallelParser = new ParallelXCTestOutputParser(
+                            true,
+                            darwinTestRegex
+                        );
+                        parallelParser.parseResult(multipleFailures, testRunState);
+
+                        assert.deepEqual(
+                            testRunState.tests[0].issues?.map(issue => issue.diff),
+                            multipleFailuresDiffs
+                        );
                     });
                 });
             });
