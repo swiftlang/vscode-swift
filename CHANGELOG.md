@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Show the diff for every failed `XCTAssertEqual` in a test, and for tests run in parallel
+- Show the diff for every failed `XCTAssertEqual` in a test, and for tests run in parallel ([#2476](https://github.com/swiftlang/vscode-swift/pull/2476))
 
 ## 2.18.1 - 2026-11-18
 
