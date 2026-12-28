@@ -2,6 +2,10 @@
 
 ## {{releaseVersion}} - {{releaseDate}}
 
+### Fixed
+
+- Changing `swift.packageArguments` now reloads the package, so options such as `--traits` take effect without reloading the window ([#2477](https://github.com/swiftlang/vscode-swift/pull/2477))
+
 ## 2.18.1 - 2026-11-18
 
 ### Added

@@ -12,6 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 import { expect } from "chai";
+import * as sinon from "sinon";
 import * as vscode from "vscode";
 
 import { ContextKeys } from "@src/ContextKeyManager";
@@ -24,14 +25,17 @@ import {
     WorkspaceContext,
 } from "@src/WorkspaceContext";
 import { SwiftLoggerFactory } from "@src/logging/SwiftLoggerFactory";
+import { BuildFlags } from "@src/toolchain/BuildFlags";
 import { SwiftToolchain } from "@src/toolchain/toolchain";
 import { Disposable } from "@src/utilities/Disposable";
 import { Version } from "@src/utilities/version";
 
-import { MockedObject, instance, mockFn, mockObject } from "../MockUtils";
+import { MockedObject, instance, mockFn, mockGlobalEvent, mockObject } from "../MockUtils";
 import { TestLogger } from "../utilities/TestLogger";
 
 suite("WorkspaceContext Unit Test Suite", () => {
+    const onDidChangeConfiguration = mockGlobalEvent(vscode.workspace, "onDidChangeConfiguration");
+
     let workspaceContext: WorkspaceContext;
     let contextKeys: MockedObject<ContextKeys>;
     let subscriptions: Disposable[];
@@ -82,6 +86,26 @@ suite("WorkspaceContext Unit Test Suite", () => {
     teardown(async () => {
         subscriptions.forEach(subscription => subscription.dispose());
         await workspaceContext.dispose();
+    });
+
+    suite("onDidChangeConfiguration", () => {
+        let clearBuildPathCache: sinon.SinonSpy;
+
+        setup(() => {
+            clearBuildPathCache = sinon.spy(BuildFlags, "clearBuildPathCache");
+        });
+
+        teardown(() => {
+            clearBuildPathCache.restore();
+        });
+
+        test("clears the build path cache when swift.packageArguments changes", async () => {
+            await onDidChangeConfiguration.fire({
+                affectsConfiguration: section => section === "swift.packageArguments",
+            });
+
+            expect(clearBuildPathCache).to.have.been.calledOnce;
+        });
     });
 
     suite("onDidChangeFolders", () => {

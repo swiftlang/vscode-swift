@@ -128,6 +128,7 @@ export class WorkspaceContext implements ExternalWorkspaceContext, AsyncDisposab
             // Clear build path cache when build-related configurations change
             if (
                 event.affectsConfiguration("swift.buildArguments") ||
+                event.affectsConfiguration("swift.packageArguments") ||
                 event.affectsConfiguration("swift.buildPath") ||
                 event.affectsConfiguration("swift.sdk") ||
                 event.affectsConfiguration("swift.swiftSDK")
