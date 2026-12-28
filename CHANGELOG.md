@@ -2,6 +2,10 @@
 
 ## {{releaseVersion}} - {{releaseDate}}
 
+### Fixed
+
+- Launch configurations use the right package when a workspace folder contains more than one ([#2478](https://github.com/swiftlang/vscode-swift/pull/2478))
+
 ## 2.18.1 - 2026-11-18
 
 ### Added

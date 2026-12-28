@@ -19,7 +19,7 @@ import { InternalSwiftExtensionApi } from "../InternalSwiftExtensionApi";
 import configuration from "../configuration";
 import { SwiftToolchain } from "../toolchain/toolchain";
 import { Disposable } from "../utilities/Disposable";
-import { fileExists } from "../utilities/filesystem";
+import { fileExists, isPathInsidePath } from "../utilities/filesystem";
 import { findBinaryInPath } from "../utilities/shell";
 import { getErrorDescription, swiftRuntimeEnv } from "../utilities/utilities";
 import { registerBreakpointVerificationTracker } from "./breakpointVerificationTracker";
@@ -93,23 +93,12 @@ export class LLDBDebugConfigurationProvider implements vscode.DebugConfiguration
         folder: vscode.WorkspaceFolder | undefined,
         launchConfig: vscode.DebugConfiguration
     ): Promise<vscode.DebugConfiguration | undefined | null> {
-        // First attempt to find a folder context that matches the provided "folder".
         const workspaceContext = await this.api.waitForWorkspaceContext();
-        let folderContext = workspaceContext.folders.find(
-            f => f.workspaceFolder.uri.fsPath === folder?.uri.fsPath
+        const folderContext = await this.findFolderContext(
+            workspaceContext.folders,
+            folder,
+            launchConfig
         );
-
-        // If we can't find it we're likely in a multi-root workspace and we should
-        // attempt to find a folder context that matches the "cwd" in the launch configuration.
-        if (!folderContext && launchConfig.cwd) {
-            folderContext = workspaceContext.folders.find(f => {
-                const folderPath = path.normalize(f.workspaceFolder.uri.fsPath);
-                const cwdPath = path.normalize(launchConfig.cwd);
-                return this.platform === "win32"
-                    ? folderPath.localeCompare(cwdPath, undefined, { sensitivity: "accent" }) === 0
-                    : folderPath === cwdPath;
-            });
-        }
 
         this.validateLaunchRequest(launchConfig);
 
@@ -135,6 +124,50 @@ export class LLDBDebugConfigurationProvider implements vscode.DebugConfiguration
         }
 
         return updateLaunchConfigForCI(launchConfig);
+    }
+
+    /**
+     * Find the package that a launch configuration belongs to.
+     *
+     * A workspace folder can contain multiple packages, so prefer the innermost package that
+     * contains the "cwd" of the launch configuration. The "cwd" can also be set to somewhere
+     * outside of the package, so make sure to pick a package that has the "target".
+     */
+    private async findFolderContext(
+        folders: FolderContext[],
+        workspaceFolder: vscode.WorkspaceFolder | undefined,
+        launchConfig: vscode.DebugConfiguration
+    ): Promise<FolderContext | undefined> {
+        const cwd = typeof launchConfig.cwd === "string" ? launchConfig.cwd : undefined;
+        const containsCwd = (uri: vscode.Uri) =>
+            cwd !== undefined && isPathInsidePath(cwd, uri.fsPath);
+
+        let candidates = folders.filter(
+            f => f.workspaceFolder.uri.fsPath === workspaceFolder?.uri.fsPath
+        );
+        // VS Code doesn't provide a workspace folder for launch configurations that are defined
+        // in a .code-workspace file, so use the "cwd" to find it instead.
+        if (candidates.length === 0) {
+            candidates = folders.filter(f => containsCwd(f.workspaceFolder.uri));
+        }
+        if (candidates.length <= 1) {
+            return candidates[0];
+        }
+
+        const innermostFirst = candidates
+            .filter(f => containsCwd(f.folder))
+            .sort((a, b) => b.folder.fsPath.length - a.folder.fsPath.length);
+        candidates = [...innermostFirst, ...candidates.filter(f => !containsCwd(f.folder))];
+
+        if (typeof launchConfig.target === "string") {
+            for (const candidate of candidates) {
+                const executables = await candidate.swiftPackage.executableProducts;
+                if (executables.some(product => product.name === launchConfig.target)) {
+                    return candidate;
+                }
+            }
+        }
+        return candidates[0];
     }
 
     private validateLaunchRequest(launchConfig: vscode.DebugConfiguration): void {
