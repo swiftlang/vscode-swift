@@ -17,6 +17,7 @@ import * as vscode from "vscode";
 
 import { FolderContext } from "@src/FolderContext";
 import { InternalSwiftExtensionApi } from "@src/InternalSwiftExtensionApi";
+import { SwiftPackage } from "@src/SwiftPackage";
 import { WorkspaceContext } from "@src/WorkspaceContext";
 import configuration from "@src/configuration";
 import { LaunchConfigType, SWIFT_LAUNCH_CONFIG_TYPE } from "@src/debugger/debugAdapter";
@@ -272,6 +273,151 @@ suite("LLDBDebugConfigurationProvider Tests", () => {
             .that.equalsPath(
                 "/path/to/swift-executable/.build/arm64-apple-macosx/debug/executable"
             );
+    });
+
+    suite("multiple packages in the same workspace folder", () => {
+        const workspaceFolder: vscode.WorkspaceFolder = {
+            index: 0,
+            name: "workspace",
+            uri: vscode.Uri.file("/workspace"),
+        };
+
+        function addPackage(folder: string, executables: string[], buildPath: string = ".build") {
+            const buildFlags = mockObject<BuildFlags>({
+                getBuildBinaryPath: mockFn(s =>
+                    s.callsFake(async (folderPath: string) =>
+                        path.join(folderPath, buildPath, "debug")
+                    )
+                ),
+            });
+            const toolchain = mockObject<SwiftToolchain>({
+                swiftVersion: new Version(6, 0, 0),
+                buildFlags: instance(buildFlags),
+                getDebuggerToolchainInvocation: mockFn(s =>
+                    s.returns({ command: `${folder}/lldb-dap`, args: [] })
+                ),
+            });
+            const swiftPackage = mockObject<SwiftPackage>({
+                executableProducts: Promise.resolve(
+                    executables.map(name => ({ name, targets: [name], type: { executable: null } }))
+                ),
+            });
+            mockWorkspaceContext.folders.push(
+                instance(
+                    mockObject<FolderContext>({
+                        workspaceContext: instance(mockWorkspaceContext),
+                        workspaceFolder,
+                        folder: vscode.Uri.file(folder),
+                        toolchain: instance(toolchain),
+                        swiftPackage: instance(swiftPackage),
+                    })
+                )
+            );
+        }
+
+        async function resolve(
+            folder: vscode.WorkspaceFolder | undefined,
+            config: { target?: string; program?: string; cwd?: string }
+        ) {
+            const configProvider = new LLDBDebugConfigurationProvider(
+                "darwin",
+                instance(mockExtensionApi)
+            );
+            return await configProvider.resolveDebugConfigurationWithSubstitutedVariables(folder, {
+                name: "Test Launch Config",
+                type: SWIFT_LAUNCH_CONFIG_TYPE,
+                request: "launch",
+                ...config,
+            });
+        }
+
+        setup(() => {
+            mockDebugAdapter.getLaunchConfigType.returns(LaunchConfigType.LLDB_DAP);
+        });
+
+        test("uses the package that contains 'cwd'", async () => {
+            addPackage("/workspace/client", ["client"]);
+            addPackage("/workspace/server", ["server"]);
+
+            const launchConfig = await resolve(workspaceFolder, {
+                target: "server",
+                cwd: "/workspace/server",
+            });
+
+            expect(launchConfig)
+                .to.have.property("program")
+                .that.equalsPath("/workspace/server/.build/debug/server");
+            expect(launchConfig)
+                .to.have.property("debugAdapterExecutable")
+                .that.equalsPath("/workspace/server/lldb-dap");
+        });
+
+        test("uses the package that contains 'cwd' when folder is undefined", async () => {
+            addPackage("/workspace/client", ["client"]);
+            addPackage("/workspace/server", ["server"]);
+
+            const launchConfig = await resolve(undefined, {
+                target: "server",
+                cwd: "/workspace/server",
+            });
+
+            expect(launchConfig)
+                .to.have.property("program")
+                .that.equalsPath("/workspace/server/.build/debug/server");
+        });
+
+        test("uses the innermost package when both packages have the target", async () => {
+            addPackage("/workspace", ["tool"]);
+            addPackage("/workspace/nested", ["tool"]);
+
+            const launchConfig = await resolve(workspaceFolder, {
+                target: "tool",
+                cwd: "/workspace/nested/Resources",
+            });
+
+            expect(launchConfig)
+                .to.have.property("program")
+                .that.equalsPath("/workspace/nested/.build/debug/tool");
+        });
+
+        test("uses the package with the target when 'cwd' is inside another package", async () => {
+            addPackage("/workspace", ["tool"]);
+            addPackage("/workspace/example", ["example"]);
+
+            const launchConfig = await resolve(workspaceFolder, {
+                target: "tool",
+                cwd: "/workspace/example",
+            });
+
+            expect(launchConfig)
+                .to.have.property("program")
+                .that.equalsPath("/workspace/.build/debug/tool");
+        });
+
+        test("uses the package with the target when there is no 'cwd'", async () => {
+            addPackage("/workspace/client", ["client"]);
+            addPackage("/workspace/server", ["server"]);
+
+            const launchConfig = await resolve(workspaceFolder, { target: "server" });
+
+            expect(launchConfig)
+                .to.have.property("program")
+                .that.equalsPath("/workspace/server/.build/debug/server");
+        });
+
+        test("resolves ${binPath} using the package that contains 'cwd'", async () => {
+            addPackage("/workspace/client", ["client"]);
+            addPackage("/workspace/server", ["server"], ".custom");
+
+            const launchConfig = await resolve(workspaceFolder, {
+                program: "/workspace/server/${binPath}/server",
+                cwd: "/workspace/server",
+            });
+
+            expect(launchConfig)
+                .to.have.property("program")
+                .that.equalsPath("/workspace/server/.custom/debug/server");
+        });
     });
 
     suite("CodeLLDB selected in settings", () => {
