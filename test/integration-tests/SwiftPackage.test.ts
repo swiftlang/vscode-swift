@@ -15,10 +15,11 @@ import { afterEach } from "mocha";
 
 import { FolderContext } from "@src/FolderContext";
 import { SwiftPackage } from "@src/SwiftPackage";
-import { WorkspaceContext } from "@src/WorkspaceContext";
+import { FolderOperation, WorkspaceContext } from "@src/WorkspaceContext";
+import { Version } from "@src/utilities/version";
 
 import { tag } from "../tags";
-import { activateExtensionForSuite } from "./utilities/testutilities";
+import { activateExtensionForSuite, updateSettings } from "./utilities/testutilities";
 
 import assert = require("assert");
 
@@ -102,6 +103,57 @@ tag("medium").suite("SwiftPackage Test Suite", function () {
             assert.strictEqual((await swiftPackage.libraryProducts).length, 0);
             assert.strictEqual((await swiftPackage.dependencies).length, 0);
             assert.strictEqual((await swiftPackage.targets).length, 0);
+        });
+    });
+
+    suite("package-traits", () => {
+        const asset = "package-traits";
+        let folderContext: FolderContext;
+        let resetSettings: (() => Promise<void>) | undefined;
+
+        activateExtensionForSuite({
+            async setup(api) {
+                const ctx = await api.waitForWorkspaceContext();
+                folderContext = getFolderContext(ctx, asset);
+                swiftPackage = folderContext.swiftPackage;
+            },
+            testAssets: [asset],
+        });
+
+        afterEach(async () => {
+            await resetSettings?.();
+            resetSettings = undefined;
+        });
+
+        test("Reloads when swift.packageArguments enables a trait", async function () {
+            // Package traits were added in Swift 6.1
+            if (folderContext.swiftVersion.isLessThan(new Version(6, 1, 0))) {
+                this.skip();
+            }
+            assert.strictEqual(await swiftPackage.isValid, true);
+            assert.deepStrictEqual(await swiftPackage.dependencies, []);
+
+            const packageUpdated = new Promise<void>(resolve => {
+                const disposable = folderContext.workspaceContext.onDidChangeFolders(event => {
+                    if (
+                        event.folder === folderContext &&
+                        event.operation === FolderOperation.packageUpdated
+                    ) {
+                        disposable.dispose();
+                        resolve();
+                    }
+                });
+            });
+            resetSettings = await updateSettings({
+                "swift.packageArguments": ["--traits", "Package2"],
+            });
+            await packageUpdated;
+
+            const dependencies = await swiftPackage.dependencies;
+            assert.deepStrictEqual(
+                dependencies.map(dependency => dependency.identity),
+                ["package2"]
+            );
         });
     });
 

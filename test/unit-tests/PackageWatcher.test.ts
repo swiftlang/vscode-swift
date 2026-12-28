@@ -13,15 +13,18 @@
 //===----------------------------------------------------------------------===//
 import { expect } from "chai";
 import * as sinon from "sinon";
+import * as vscode from "vscode";
 
 import { FolderContext } from "@src/FolderContext";
 import { PackageWatcher } from "@src/PackageWatcher";
 import { SwiftPackage } from "@src/SwiftPackage";
 import { FolderOperation } from "@src/WorkspaceContext";
 
-import { instance, mockFn, mockObject } from "../MockUtils";
+import { instance, mockFn, mockGlobalEvent, mockObject } from "../MockUtils";
 
 suite("PackageWatcher Suite", () => {
+    const onDidChangeConfiguration = mockGlobalEvent(vscode.workspace, "onDidChangeConfiguration");
+
     let clock: sinon.SinonFakeTimers;
     let watcher: PackageWatcher;
     let folderContext: ReturnType<typeof createMockFolderContext>;
@@ -31,6 +34,7 @@ suite("PackageWatcher Suite", () => {
             resolved: { fileHash: 123 } as any,
         });
         return mockObject<FolderContext>({
+            folder: vscode.Uri.file("/package-watcher-test"),
             reload: mockFn(s => s.resolves()),
             fireEvent: mockFn(s => s.resolves()),
             reloadPackageResolved: mockFn(s => s.resolves()),
@@ -82,6 +86,54 @@ suite("PackageWatcher Suite", () => {
             await clock.tickAsync(200);
 
             watcher.dispose();
+            await clock.tickAsync(500);
+
+            expect(folderContext.reload).to.not.have.been.called;
+        });
+    });
+
+    suite("swift.packageArguments", () => {
+        async function changeSetting(changed: string) {
+            await onDidChangeConfiguration.fire({
+                affectsConfiguration: section => section === changed,
+            });
+        }
+
+        setup(async () => {
+            await watcher.install();
+        });
+
+        test("reloads the package when the setting changes", async () => {
+            void changeSetting("swift.packageArguments");
+            await clock.tickAsync(500);
+
+            expect(folderContext.reload).to.have.been.calledOnce;
+            expect(folderContext.fireEvent).to.have.been.calledOnceWith(
+                FolderOperation.packageUpdated
+            );
+            expect(folderContext.reload).to.have.been.calledBefore(folderContext.fireEvent);
+        });
+
+        test("reloads the package once for rapid changes", async () => {
+            void changeSetting("swift.packageArguments");
+            await clock.tickAsync(200);
+            void changeSetting("swift.packageArguments");
+            await clock.tickAsync(500);
+
+            expect(folderContext.reload).to.have.been.calledOnce;
+        });
+
+        test("ignores changes to other settings", async () => {
+            void changeSetting("swift.buildArguments");
+            await clock.tickAsync(500);
+
+            expect(folderContext.reload).to.not.have.been.called;
+        });
+
+        test("stops listening once disposed", async () => {
+            watcher.dispose();
+
+            void changeSetting("swift.packageArguments");
             await clock.tickAsync(500);
 
             expect(folderContext.reload).to.not.have.been.called;

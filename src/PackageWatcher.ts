@@ -22,9 +22,10 @@ import { fileExists } from "./utilities/filesystem";
 import debounce = require("lodash.debounce");
 
 /**
- * Watches for changes to **Package.swift** and **Package.resolved**.
+ * Watches for changes to **Package.swift**, **Package.resolved** and the
+ * `swift.packageArguments` setting.
  *
- * Any changes to these files will update the context keys, trigger a `resolve` task,
+ * Any changes to these will update the context keys, trigger a `resolve` task,
  * and update the Package Dependencies view.
  */
 export class PackageWatcher {
@@ -33,14 +34,17 @@ export class PackageWatcher {
     private resolvedFileWatcher?: vscode.FileSystemWatcher;
     private workspaceStateFileWatcher?: vscode.FileSystemWatcher;
     private snippetWatcher?: vscode.FileSystemWatcher;
+    private configurationChangedDisposable?: Disposable;
 
     constructor(private folderContext: FolderContext) {}
 
     /**
      * Creates and installs {@link vscode.FileSystemWatcher file system watchers} for
-     * **Package.swift** and **Package.resolved**.
+     * **Package.swift** and **Package.resolved**, and starts listening for changes to
+     * the `swift.packageArguments` setting.
      */
     async install() {
+        this.configurationChangedDisposable = this.createConfigurationListener();
         this.packageFileWatcher = this.createPackageFileWatcher();
         this.resolvedFileWatcher = this.createResolvedFileWatcher();
         this.workspaceStateFileWatcher = await this.createWorkspaceStateFileWatcher();
@@ -59,6 +63,17 @@ export class PackageWatcher {
         this.resolvedFileWatcher?.dispose();
         this.workspaceStateFileWatcher?.dispose();
         this.snippetWatcher?.dispose();
+        this.configurationChangedDisposable?.dispose();
+    }
+
+    private createConfigurationListener(): Disposable {
+        return vscode.workspace.onDidChangeConfiguration(async event => {
+            // These arguments can change the package's contents, for example by enabling
+            // a trait that adds a dependency, so treat this like a Package.swift change.
+            if (event.affectsConfiguration("swift.packageArguments")) {
+                await this.handlePackageSwiftChange();
+            }
+        });
     }
 
     private createPackageFileWatcher(): vscode.FileSystemWatcher {
@@ -117,7 +132,8 @@ export class PackageWatcher {
     }
 
     /**
-     * Handles a create or change event for **Package.swift**.
+     * Handles a create or change event for **Package.swift**, or a change to the
+     * `swift.packageArguments` setting.
      *
      * This will reload the swift package description, update the
      * launch configuration if required and then resolve the package
