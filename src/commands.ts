@@ -52,6 +52,7 @@ import { runTask } from "./commands/runTask";
 import { runTest } from "./commands/runTest";
 import { switchPlatform } from "./commands/switchPlatform";
 import { extractTestItemsAndCount, runTestMultipleTimes } from "./commands/testMultipleTimes";
+import { unwrapTreeItem } from "./commands/unwrapTreeItem";
 import { PackageNode, PlaygroundNode } from "./ui/ProjectPanelProvider";
 import { showToolchainSelectionQuickPick } from "./ui/ToolchainSelection";
 import { Disposable } from "./utilities/Disposable";
@@ -397,17 +398,4 @@ export function registerCommands(api: InternalSwiftExtensionApi): Disposable[] {
             api.withWorkspaceContext(ctx => promptToInstallSwiftlyToolchain(ctx, "snapshot"))
         ),
     ];
-}
-
-/**
- * Certain commands can be called via a vscode TreeView, which will pass a {@link CommandNode} object.
- * If the command is called via a command palette or other means, the target will be a string.
- */
-function unwrapTreeItem(target?: string | { args: string[] }): string[] {
-    if (!!target && typeof target === "object" && "args" in target) {
-        return target.args ?? [];
-    } else if (typeof target === "string") {
-        return [target];
-    }
-    return [];
 }
