@@ -11,8 +11,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 //===----------------------------------------------------------------------===//
-import { Location, MarkdownString } from "vscode";
-
 import { lineBreakRegex } from "../../utilities/tasks";
 import { sourceLocationToVSCodeLocation } from "../../utilities/utilities";
 import { ITestRunState, TestIssueDiff } from "./TestRunState";
@@ -150,19 +148,14 @@ class ParallelXCTestRunStateProxy implements ITestRunState {
         this.runState.failedTest = value;
     }
 
-    getTestItemIndex(id: string, filename: string | undefined): number {
-        return this.runState.getTestItemIndex(id, filename);
+    getTestItemIndex(...args: Parameters<ITestRunState["getTestItemIndex"]>): number {
+        return this.runState.getTestItemIndex(...args);
     }
-    recordIssue(
-        index: number,
-        message: string | MarkdownString,
-        isKnown: boolean = false,
-        location?: Location | undefined
-    ): void {
-        this.runState.recordIssue(index, message, isKnown, location);
+    recordIssue(...args: Parameters<ITestRunState["recordIssue"]>): void {
+        this.runState.recordIssue(...args);
     }
-    recordWarning(index: number, message: string, location?: Location | undefined): void {
-        this.runState.recordWarning(index, message, location);
+    recordWarning(...args: Parameters<ITestRunState["recordWarning"]>): void {
+        this.runState.recordWarning(...args);
     }
     started(index: number, startTime?: number | undefined): void {}
     completed(index: number, timing: { duration: number } | { timestamp: number }): void {}
@@ -434,14 +427,7 @@ export class XCTestOutputParser implements IXCTestOutputParser {
         runState: ITestRunState
     ) {
         // If we were already capturing an error record it and start a new one
-        if (runState.failedTest) {
-            const location = sourceLocationToVSCodeLocation(
-                runState.failedTest.file,
-                runState.failedTest.lineNumber
-            );
-            runState.recordIssue(testIndex, runState.failedTest.message, false, location);
-            runState.failedTest.complete = true;
-        }
+        this.recordFailedTest(runState);
         runState.failedTest = {
             testIndex: testIndex,
             message: message,
@@ -449,6 +435,22 @@ export class XCTestOutputParser implements IXCTestOutputParser {
             lineNumber: parseInt(lineNumber),
             complete: false,
         };
+    }
+
+    /** Record the captured error message, returns false if there is none */
+    private recordFailedTest(runState: ITestRunState): boolean {
+        const failedTest = runState.failedTest;
+        if (!failedTest) {
+            return false;
+        }
+        runState.recordIssue(
+            failedTest.testIndex,
+            failedTest.message,
+            false,
+            sourceLocationToVSCodeLocation(failedTest.file, failedTest.lineNumber),
+            this.extractDiff(failedTest.message)
+        );
+        return true;
     }
 
     /** continue capturing error message */
@@ -468,15 +470,7 @@ export class XCTestOutputParser implements IXCTestOutputParser {
         timing: { duration: number } | { timestamp: number },
         runState: ITestRunState
     ) {
-        if (runState.failedTest) {
-            const location = sourceLocationToVSCodeLocation(
-                runState.failedTest.file,
-                runState.failedTest.lineNumber
-            );
-            const message = runState.failedTest.message;
-            const diff = this.extractDiff(message);
-            runState.recordIssue(testIndex, message, false, location, diff);
-        } else {
+        if (!this.recordFailedTest(runState)) {
             runState.recordIssue(testIndex, "Failed", false);
         }
         runState.completed(testIndex, timing);
