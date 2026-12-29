@@ -19,12 +19,15 @@ const extension = "swift";
 const defaultFileName = `Untitled.${extension}`;
 
 export async function newSwiftFile(
-    uri?: vscode.Uri,
+    uri?: unknown,
     isDirectory: (uri: vscode.Uri) => Promise<boolean> = async uri => {
         return (await vscode.workspace.fs.stat(uri)).type === vscode.FileType.Directory;
     }
 ) {
-    if (uri) {
+    if (uri !== undefined && uri !== null) {
+        if (!(uri instanceof vscode.Uri)) {
+            throw new TypeError("swift.newFile expects a VS Code Uri.");
+        }
         // Attempt to create the file at the given directory.
         const dir = (await isDirectory(uri)) ? uri.fsPath : path.dirname(uri.fsPath);
         const defaultName = vscode.Uri.file(path.join(dir, defaultFileName));
